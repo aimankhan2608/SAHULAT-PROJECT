@@ -1,349 +1,192 @@
+
 "use client";
 
 import "./admin.css";
-import { useEffect, useMemo, useState } from "react";
-import axios from "axios";
-
-const API_URL = "http://localhost:5000/api";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  LayoutDashboard,
+  Users,
+  UserRoundCheck,
+  BriefcaseBusiness,
+  ClipboardList,
+  Tags,
+  LogOut,
+  Menu,
+  X,
+  ShieldCheck,
+  Clock,
+  AlertCircle,
+  CheckCircle2,
+  XCircle,
+  Search,
+  RefreshCw,
+  Settings,
+  Mail,
+  Phone,
+  CalendarDays,
+} from "lucide-react";
 
 export default function AdminDashboard() {
+  const router = useRouter();
+
+  const [admin, setAdmin] = useState(null);
   const [activeTab, setActiveTab] = useState("overview");
-  const [books, setBooks] = useState([]);
-  const [members, setMembers] = useState([]);
-  const [transactions, setTransactions] = useState([]);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [errors, setErrors] = useState([]);
-
-const [showAddBook, setShowAddBook] = useState(false);
-const [savingBook, setSavingBook] = useState(false);
-const [bookMessage, setBookMessage] = useState({
-  type: "",
-  text: "",
-});
-
-const [bookForm, setBookForm] = useState({
-  title: "",
-  author: "",
-  category: "",
-  isbn: "",
-  quantity: "1",
-  coverImage: "",
-  pdf: "",
-});
-const [pendingRequests, setPendingRequests] = useState([]);
-const [requestMessage, setRequestMessage] = useState("");
-const [processingRequest, setProcessingRequest] = useState("");
-
 
   useEffect(() => {
-    loadDashboard();
-  }, []);
+    try {
+      const token = localStorage.getItem("token");
+      const savedUser = localStorage.getItem("user");
 
-  async function loadDashboard() {
-    setLoading(true);
-    setErrors([]);
+      if (!token || !savedUser) {
+        router.replace("/login");
+        return;
+      }
 
-    // const requests = await Promise.allSettled([
-    //   axios.get(`${API_URL}/books`),
-    //   axios.get(`${API_URL}/members`),
-    //   axios.get(`${API_URL}/transactions`),
-    // ]);
-const requests = await Promise.allSettled([
-  axios.get(`${API_URL}/books`),
-  axios.get(`${API_URL}/members`),
-  axios.get(`${API_URL}/transactions`),
-  axios.get(`${API_URL}/transactions/requests`),
-]);
-    // const [bookResult, memberResult, transactionResult] = requests;
-    // const failed = [];
+      const parsedUser = JSON.parse(savedUser);
 
+      if (parsedUser.role !== "admin") {
+        if (parsedUser.role === "provider") {
+          router.replace("/provider/dashboard");
+        } else if (parsedUser.role === "customer") {
+          router.replace("/user/dashboard");
+        } else {
+          router.replace("/login");
+        }
+        return;
+      }
 
-    const [
-  bookResult,
-  memberResult,
-  transactionResult,
-  pendingResult,
-] = requests;
-
-const failed = [];
-
-    if (bookResult.status === "fulfilled") {
-      setBooks(
-        Array.isArray(bookResult.value.data)
-          ? bookResult.value.data
-          : []
-      );
-    } else {
-      failed.push("Books");
+      setAdmin(parsedUser);
+    } catch (error) {
+      console.error("Admin authentication error:", error);
+      router.replace("/login");
+    } finally {
+      setLoading(false);
     }
+  }, [router]);
 
-    if (memberResult.status === "fulfilled") {
-      setMembers(
-        Array.isArray(memberResult.value.data)
-          ? memberResult.value.data
-          : []
-      );
-    } else {
-      failed.push("Members");
-    }
+  const logout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("role");
+    localStorage.removeItem("userId");
+    localStorage.removeItem("user");
+    router.replace("/login");
+  };
 
-    if (transactionResult.status === "fulfilled") {
-      setTransactions(
-        Array.isArray(transactionResult.value.data)
-          ? transactionResult.value.data
-          : []
-      );
-    } else {
-      failed.push("Transactions");
-    }
-
-    if (pendingResult.status === "fulfilled") {
-  setPendingRequests(
-    Array.isArray(pendingResult.value.data)
-      ? pendingResult.value.data
-      : []
-  );
-} else {
-  setPendingRequests([]);
-  failed.push("Pending requests");
-}
-
-    setErrors(failed);
-    setLoading(false);
-  }
-
-
-
-
-  async function handleRequestDecision(issueId, action) {
-  setProcessingRequest(issueId);
-  setRequestMessage("");
-
-  try {
-    const response = await axios.post(
-      `${API_URL}/transactions/${action}/${issueId}`
-    );
-
-    setRequestMessage(
-      response.data.message ||
-        `Request ${action === "approve" ? "approved" : "rejected"} successfully.`
-    );
-
-    await loadDashboard();
-  } catch (error) {
-    setRequestMessage(
-      error.response?.data?.message ||
-        `Could not ${action} this request.`
-    );
-  } finally {
-    setProcessingRequest("");
-  }
-}
-
-
-
-
-async function handleAddBook(event) {
-  event.preventDefault();
-
-  if (!bookForm.title.trim() || !bookForm.author.trim()) {
-    setBookMessage({
-      type: "error",
-      text: "Please enter the book title and author.",
-    });
-    return;
-  }
-
-  const quantity = Number(bookForm.quantity);
-
-  if (!Number.isInteger(quantity) || quantity < 0) {
-    setBookMessage({
-      type: "error",
-      text: "Quantity must be a non-negative whole number.",
-    });
-    return;
-  }
-
-  setSavingBook(true);
-  setBookMessage({ type: "", text: "" });
-
-  try {
-   
-const response = await axios.post(`${API_URL}/books/add`, {
-  ...bookForm,
-  title: bookForm.title.trim(),
-  author: bookForm.author.trim(),
-  isbn: bookForm.isbn.trim(),
-  quantity,
-  availableQuantity: quantity,
-});
-
-
-    setBookMessage({
-      type: "success",
-      text: response.data.message || "Book added successfully!",
-    });
-
-    setBookForm({
-      title: "",
-      author: "",
-      category: "",
-      isbn: "",
-      quantity: "1",
-      coverImage: "",
-      pdf: "",
-    });
-
-    await loadDashboard();
-    setActiveTab("books");
-    setShowAddBook(false);
-    setSearch("");
-  } catch (error) {
-    setBookMessage({
-      type: "error",
-      text:
-        error.response?.data?.message ||
-        error.response?.data?.error ||
-        "Could not add the book. Check your backend connection.",
-    });
-  } finally {
-    setSavingBook(false);
-  }
-}
-
-  const filteredBooks = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    return books.filter((book) =>
-      [book.title, book.author, book.category, book.isbn]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(query))
-    );
-  }, [books, search]);
-
-  const filteredMembers = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    return members.filter((member) =>
-      [member.name, member.email, member.username]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(query))
-    );
-  }, [members, search]);
-
-  const activeTransactions = transactions.filter(
-    (item) => !item.returned
-  );
-
-  const availableCopies = books.reduce(
-    (total, book) => total + (Number(book.availableQuantity) || 0),
-    0
-  );
-
-  const totalCopies = books.reduce(
-    (total, book) =>
-      total +
-      (Number(book.totalQuantity ?? book.quantity ?? book.availableQuantity) || 0),
-    0
-  );
+  const navigation = [
+    { id: "overview", label: "Overview", icon: LayoutDashboard },
+    { id: "providers", label: "Providers", icon: BriefcaseBusiness },
+    { id: "customers", label: "Customers", icon: Users },
+    { id: "services", label: "Services", icon: Tags },
+    { id: "bookings", label: "Bookings", icon: ClipboardList },
+    { id: "categories", label: "Categories", icon: Settings },
+  ];
 
   const pageTitles = {
     overview: "Dashboard Overview",
-    books: "Book Inventory",
-    members: "Library Members",
-    transactions: "Transactions",
-    requests: "Book Requests",
+    providers: "Provider Management",
+    customers: "Customer Management",
+    services: "Service Management",
+    bookings: "Booking Management",
+    categories: "Service Categories",
   };
+
+  if (loading || !admin) {
+    return (
+      <div className="admin-loading-screen">
+        <div className="admin-spinner" />
+        <p>Loading Sahulat Admin...</p>
+      </div>
+    );
+  }
+
+  const firstName = admin.name?.split(" ")[0] || "Admin";
 
   return (
     <div className="admin-wrapper">
-      <aside className="admin-sidebar">
+      <aside className={`admin-sidebar ${menuOpen ? "open" : ""}`}>
         <div className="admin-brand">
-          <div className="admin-brand-icon">B</div>
+          <div className="admin-brand-icon">S</div>
           <div>
-            <h2>BookNest</h2>
+            <h2>Sahulat</h2>
             <span>ADMIN PORTAL</span>
           </div>
+
+          <button
+            className="admin-close-menu"
+            onClick={() => setMenuOpen(false)}
+            aria-label="Close menu"
+          >
+            <X size={20} />
+          </button>
         </div>
 
         <p className="admin-menu-label">WORKSPACE</p>
 
         <nav className="admin-menu">
-          <button
-            className={activeTab === "overview" ? "active" : ""}
-            onClick={() => {
-              setActiveTab("overview");
-              setSearch("");
-            }}
-          >
-            <span className="admin-nav-icon">▦</span>
-            Dashboard
-          </button>
+          {navigation.map((item) => {
+            const Icon = item.icon;
 
-          <button
-            className={activeTab === "books" ? "active" : ""}
-            onClick={() => {
-              setActiveTab("books");
-              setSearch("");
-            }}
-          >
-            <span className="admin-nav-icon">▤</span>
-            Books
-            <span className="admin-nav-count">{books.length}</span>
-          </button>
-
-          <button
-            className={activeTab === "members" ? "active" : ""}
-            onClick={() => {
-              setActiveTab("members");
-              setSearch("");
-            }}
-          >
-            <span className="admin-nav-icon">♙</span>
-            Members
-          </button>
-
-          <button
-            className={activeTab === "transactions" ? "active" : ""}
-            onClick={() => {
-              setActiveTab("transactions");
-              setSearch("");
-            }}
-          >
-            <span className="admin-nav-icon">↔</span>
-            Transactions
-          </button>
-          <button
-  className={activeTab === "requests" ? "active" : ""}
-  onClick={() => {
-    setActiveTab("requests");
-    setSearch("");
-    setRequestMessage("");
-  }}
->
-  <span className="admin-nav-icon">✉</span>
-  Book Requests
-  <span className="admin-nav-count">
-    {pendingRequests.length}
-  </span>
-</button>
+            return (
+              <button
+                key={item.id}
+                className={activeTab === item.id ? "active" : ""}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setSearch("");
+                  setMenuOpen(false);
+                }}
+              >
+                <Icon size={19} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </nav>
 
         <div className="admin-sidebar-bottom">
-          <div className="admin-profile-avatar">A</div>
-          <div className="admin-profile-info">
-            <strong>Administrator</strong>
-            <span>Library Management</span>
+          <div className="admin-sidebar-profile">
+            <div className="admin-profile-avatar">
+              {firstName.charAt(0).toUpperCase()}
+            </div>
+            <div className="admin-profile-info">
+              <strong>{admin.name || "Administrator"}</strong>
+              <span>Platform Administrator</span>
+            </div>
           </div>
+
+          <button className="admin-logout-button" onClick={logout}>
+            <LogOut size={18} />
+            Logout
+          </button>
         </div>
       </aside>
 
+      {menuOpen && (
+        <div
+          className="admin-overlay"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+
       <main className="admin-main">
         <header className="admin-topbar">
-          <div>
-            <p className="admin-breadcrumb">Workspace / Library</p>
-            <h1>{pageTitles[activeTab]}</h1>
+          <div className="admin-topbar-left">
+            <button
+              className="admin-menu-toggle"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open menu"
+            >
+              <Menu size={21} />
+            </button>
+
+            <div>
+              <p className="admin-breadcrumb">Sahulat / Administration</p>
+              <h1>{pageTitles[activeTab]}</h1>
+            </div>
           </div>
 
           <div className="admin-top-actions">
@@ -351,621 +194,266 @@ const response = await axios.post(`${API_URL}/books/add`, {
               <span className="admin-status-dot" />
               Admin Panel
             </span>
-
-            <button
-              className="admin-refresh-button"
-              onClick={loadDashboard}
-              disabled={loading}
-            >
-              ↻ Refresh
-            </button>
           </div>
         </header>
 
-        {errors.length > 0 && (
-          <div className="admin-alert">
-            Could not load: {errors.join(", ")}. Check the corresponding
-            API route and your backend connection.
-          </div>
-        )}
-
-        {loading ? (
-          <div className="admin-loading">
-            <div className="admin-spinner" />
-            Loading library data...
-          </div>
-        ) : (
-          <>
-
-
-
-{activeTab === "requests" && (
-  <section className="admin-panel admin-full-panel">
-    <div className="admin-panel-heading">
-      <div>
-        <h2>Pending Book Requests</h2>
-        <p>Review requests before issuing books.</p>
-      </div>
-
-      <span className="admin-table-badge">
-        {pendingRequests.length} pending
-      </span>
-    </div>
-
-    {requestMessage && (
-      <div className="admin-form-message" role="status">
-        {requestMessage}
-      </div>
-    )}
-
-    {pendingRequests.length === 0 ? (
-      <div className="admin-empty">
-        No pending book requests.
-      </div>
-    ) : (
-      <div className="admin-table-scroll">
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th>Book</th>
-              <th>Member</th>
-              <th>Requested</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {pendingRequests.map((request) => (
-              <tr key={request._id}>
-                <td>
-                  <strong>
-                    {request.book?.title || "Book unavailable"}
-                  </strong>
-                  <div>{request.book?.author || ""}</div>
-                </td>
-
-                <td>
-                  {request.user?.name ||
-                    request.user?.email ||
-                    "Member"}
-                  <div>{request.user?.email || ""}</div>
-                </td>
-
-                <td>
-                  {request.requestedAt
-                    ? new Date(
-                        request.requestedAt
-                      ).toLocaleDateString()
-                    : "—"}
-                </td>
-<td>
-  <span className="admin-pill pending">
-    Requested
-  </span>
-</td>
-                <td>
-                  <div className="admin-book-actions">
-                    <button
-                      type="button"
-                      className="admin-submit-button"
-                      disabled={processingRequest !== ""}
-                      onClick={() =>
-                        handleRequestDecision(
-                          request._id,
-                          "approve"
-                        )
-                      }
-                    >
-                      {processingRequest === request._id
-                        ? "Processing..."
-                        : "Approve"}
-                    </button>
-
-                    <button
-                      type="button"
-                      className="admin-refresh-button"
-                      disabled={processingRequest !== ""}
-                      onClick={() =>
-                        handleRequestDecision(
-                          request._id,
-                          "reject"
-                        )
-                      }
-                    >
-                      Reject
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    )}
-  </section>
-)}
-
-
-            {activeTab === "overview" && (
-              <>
-                <section className="admin-welcome">
-                  <div>
-                    <span className="admin-eyebrow">
-                      LIBRARY MANAGEMENT SYSTEM
-                    </span>
-                    <h2>Your library, at a glance.</h2>
-                    <p>
-                      Manage your collection, members, and borrowing
-                      activity from one place.
-                    </p>
-                    <button
-                      className="admin-primary-button"
-                      onClick={() => {
-                        setActiveTab("books");
-                        setSearch("");
-                      }}
-                    >
-                      View book inventory →
-                    </button>
-                  </div>
-                  <div className="admin-welcome-art" aria-hidden="true">
-                    <span>▤</span>
-                    <span>▤</span>
-                    <span>▤</span>
-                  </div>
-                </section>
-
-                <div className="admin-section-heading">
-                  <div>
-                    <h2>Library Statistics</h2>
-                    <p>Current figures from your database.</p>
-                  </div>
-                </div>
-
-                <section className="admin-cards">
-                  <article className="admin-stat-card">
-                    <div className="admin-stat-icon blue">▤</div>
-                    <div>
-                      <span>Book Titles</span>
-                      <h3>{books.length}</h3>
-                      <small>Unique catalog entries</small>
-                    </div>
-                  </article>
-
-                  <article className="admin-stat-card">
-                    <div className="admin-stat-icon green">✓</div>
-                    <div>
-                      <span>Available Copies</span>
-                      <h3>{availableCopies}</h3>
-                      <small>Ready to be issued</small>
-                    </div>
-                  </article>
-
-                  <article className="admin-stat-card">
-                    <div className="admin-stat-icon purple">♙</div>
-                    <div>
-                      <span>Members</span>
-                      <h3>{members.length}</h3>
-                      <small>Registered accounts</small>
-                    </div>
-                  </article>
-
-                  <article className="admin-stat-card">
-                    <div className="admin-stat-icon orange">↔</div>
-                    <div>
-                      <span>Active Issues</span>
-                      <h3>{activeTransactions.length}</h3>
-                      <small>Books not yet returned</small>
-                    </div>
-                  </article>
-                </section>
-
-                <section className="admin-panel">
-                  <div className="admin-panel-heading">
-                    <div>
-                      <h2>Recent Book Inventory</h2>
-                      <p>Review the books in your collection.</p>
-                    </div>
-                    <button
-                      className="admin-text-button"
-                      onClick={() => {
-                        setActiveTab("books");
-                        setSearch("");
-                      }}
-                    >
-                      View all →
-                    </button>
-                  </div>
-
-                  <BookTable
-                    books={books.slice(-5).reverse()}
-                    onViewAll={() => setActiveTab("books")}
-                  />
-                </section>
-
-                <section className="admin-panel">
-                  <div className="admin-panel-heading">
-                    <div>
-                      <h2>Recent Transactions</h2>
-                      <p>Latest recorded borrowing activity.</p>
-                    </div>
-                    <button
-                      className="admin-text-button"
-                      onClick={() => setActiveTab("transactions")}
-                    >
-                      View all →
-                    </button>
-                  </div>
-
-                  <TransactionTable
-                    transactions={transactions.slice(-5).reverse()}
-                  />
-                </section>
-              </>
-            )}
-
-            {activeTab === "books" && (
-              <section className="admin-panel admin-full-panel">
-              
-<div className="admin-panel-heading">
-  <div>
-    <h2>All Books</h2>
-    <p>{books.length} titles in your collection.</p>
-  </div>
-
-  <div className="admin-book-actions">
-    <span className="admin-table-badge">
-      {totalCopies} total copies
-    </span>
-
-    <button
-      type="button"
-      className="admin-primary-button admin-add-button"
-      onClick={() => {
-        setBookMessage({ type: "", text: "" });
-        setShowAddBook(!showAddBook);
-      }}
-    >
-      {showAddBook ? "Cancel" : "+ Add Book"}
-    </button>
-  </div>
-</div>
-
-{bookMessage.text && (
-  <div
-    className={`admin-form-message ${bookMessage.type}`}
-    role="status"
-  >
-    {bookMessage.text}
-  </div>
-)}
-
-{showAddBook && (
-  <form className="admin-book-form" onSubmit={handleAddBook}>
-    <div className="admin-form-heading">
-      <h3>Add a New Book</h3>
-      <p>Enter the book details below.</p>
-    </div>
-
-    <div className="admin-form-grid">
-      <label>
-        Book Title *
-        <input
-          type="text"
-          required
-          value={bookForm.title}
-          onChange={(e) =>
-            setBookForm({ ...bookForm, title: e.target.value })
-          }
-          placeholder="Enter book title"
-        />
-      </label>
-
-      <label>
-        Author *
-        <input
-          type="text"
-          required
-          value={bookForm.author}
-          onChange={(e) =>
-            setBookForm({ ...bookForm, author: e.target.value })
-          }
-          placeholder="Enter author name"
-        />
-      </label>
-
-      <label>
-        Category
-        <input
-          type="text"
-          value={bookForm.category}
-          onChange={(e) =>
-            setBookForm({ ...bookForm, category: e.target.value })
-          }
-          placeholder="e.g. Computer Science"
-        />
-      </label>
-
-      <label>
-        ISBN (optional)
-        <input
-          type="text"
-          value={bookForm.isbn}
-          onChange={(e) =>
-            setBookForm({ ...bookForm, isbn: e.target.value })
-          }
-          placeholder="Enter ISBN"
-        />
-      </label>
-
-      <label>
-        Quantity *
-        <input
-          type="number"
-          min="0"
-          step="1"
-          required
-          value={bookForm.quantity}
-          onChange={(e) =>
-            setBookForm({ ...bookForm, quantity: e.target.value })
-          }
-        />
-      </label>
-
-      <label>
-        Cover Image URL (optional)
-        <input
-          type="url"
-          value={bookForm.coverImage}
-          onChange={(e) =>
-            setBookForm({ ...bookForm, coverImage: e.target.value })
-          }
-          placeholder="https://example.com/cover.jpg"
-        />
-      </label>
-
-      <label className="admin-form-full">
-        PDF URL (optional)
-        <input
-          type="url"
-          value={bookForm.pdf}
-          onChange={(e) =>
-            setBookForm({ ...bookForm, pdf: e.target.value })
-          }
-          placeholder="https://example.com/book.pdf"
-        />
-      </label>
-    </div>
-
-    <div className="admin-form-footer">
-      <span>* Required fields</span>
-
-      <button
-        type="submit"
-        className="admin-submit-button"
-        disabled={savingBook}
-      >
-        {savingBook ? "Saving..." : "Save Book"}
-      </button>
-    </div>
-  </form>
-)}
-
-
-                <div className="admin-search">
-                  <span>⌕</span>
-                  <input
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search title, author, ISBN or category..."
-                  />
-                </div>
-
-                <BookTable books={filteredBooks} />
-              </section>
-            )}
-
-            {activeTab === "members" && (
-              <section className="admin-panel admin-full-panel">
-                <div className="admin-panel-heading">
-                  <div>
-                    <h2>Registered Members</h2>
-                    <p>Review member accounts in the library.</p>
-                  </div>
-                  <span className="admin-table-badge">
-                    {members.length} members
+        <div className="admin-content">
+          {activeTab === "overview" && (
+            <>
+              <section className="admin-welcome">
+                <div>
+                  <span className="admin-eyebrow">
+                    SAHULAT ADMINISTRATION
                   </span>
+                  <h2>Welcome back, {firstName}!</h2>
+                  <p>
+                    Manage providers, customers, services and bookings from
+                    your central administration workspace.
+                  </p>
+
+                  <button
+                    className="admin-primary-button"
+                    onClick={() => setActiveTab("providers")}
+                  >
+                    Review providers
+                  </button>
                 </div>
 
-                <div className="admin-search">
-                  <span>⌕</span>
-                  <input
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search by name or email..."
-                  />
-                </div>
-
-                <div className="admin-table-scroll">
-                  <table className="admin-table">
-                    <thead>
-                      <tr>
-                        <th>Member</th>
-                        <th>Email</th>
-                        <th>Member ID</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredMembers.map((member) => (
-                        <tr key={member._id}>
-                          <td>
-                            <div className="admin-table-person">
-                              <span className="admin-person-avatar">
-                                {(member.name || member.username || "M")
-                                  .charAt(0)
-                                  .toUpperCase()}
-                              </span>
-                              <strong>
-                                {member.name || member.username || "Member"}
-                              </strong>
-                            </div>
-                          </td>
-                          <td>{member.email || "—"}</td>
-                          <td className="admin-id">
-                            {member._id?.slice(-8) || "—"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-
-                  {filteredMembers.length === 0 && (
-                    <EmptyTable message="No members found." />
-                  )}
+                <div className="admin-welcome-art">
+                  <ShieldCheck size={75} strokeWidth={1.2} />
                 </div>
               </section>
-            )}
 
-            {activeTab === "transactions" && (
-              <section className="admin-panel admin-full-panel">
-                <div className="admin-panel-heading">
-                  <div>
-                    <h2>All Transactions</h2>
-                    <p>Review issued and returned books.</p>
-                  </div>
-                  <span className="admin-table-badge">
-                    {transactions.length} records
-                  </span>
+              <div className="admin-section-heading">
+                <div>
+                  <h2>Platform Overview</h2>
+                  <p>Platform statistics will appear here when connected.</p>
                 </div>
+              </div>
 
-                <TransactionTable transactions={transactions} />
+              <section className="admin-cards">
+                <StatCard
+                  icon={<Users size={22} />}
+                  title="Total Customers"
+                  value="—"
+                  description="Awaiting customer API"
+                  color="blue"
+                />
+
+                <StatCard
+                  icon={<BriefcaseBusiness size={22} />}
+                  title="Total Providers"
+                  value="—"
+                  description="Awaiting provider API"
+                  color="green"
+                />
+
+                <StatCard
+                  icon={<Clock size={22} />}
+                  title="Pending Verification"
+                  value="—"
+                  description="Awaiting verification API"
+                  color="orange"
+                />
+
+                <StatCard
+                  icon={<ClipboardList size={22} />}
+                  title="Total Bookings"
+                  value="—"
+                  description="Awaiting booking API"
+                  color="purple"
+                />
               </section>
-            )}
-          </>
-        )}
+
+              <div className="admin-section-heading">
+                <div>
+                  <h2>Administration Shortcuts</h2>
+                  <p>Quick access to important platform sections.</p>
+                </div>
+              </div>
+
+              <section className="admin-quick-grid">
+                <QuickAction
+                  icon={<BriefcaseBusiness size={23} />}
+                  title="Review Providers"
+                  description="Check provider verification requests."
+                  onClick={() => setActiveTab("providers")}
+                />
+
+                <QuickAction
+                  icon={<Users size={23} />}
+                  title="Manage Customers"
+                  description="View registered customer accounts."
+                  onClick={() => setActiveTab("customers")}
+                />
+
+                <QuickAction
+                  icon={<Tags size={23} />}
+                  title="Manage Services"
+                  description="Review services listed on Sahulat."
+                  onClick={() => setActiveTab("services")}
+                />
+
+                <QuickAction
+                  icon={<ClipboardList size={23} />}
+                  title="Monitor Bookings"
+                  description="Track customer booking activity."
+                  onClick={() => setActiveTab("bookings")}
+                />
+              </section>
+
+              <section className="admin-panel admin-notice-panel">
+                <div className="admin-notice-icon">
+                  <AlertCircle size={22} />
+                </div>
+                <div>
+                  <h3>Backend integration pending</h3>
+                  <p>
+                    This dashboard interface is ready for the next
+                    development stage. We still need to connect the admin
+                    APIs before live statistics and management actions can
+                    work.
+                  </p>
+                </div>
+              </section>
+            </>
+          )}
+
+          {activeTab === "providers" && (
+            <ManagementPanel
+              icon={<BriefcaseBusiness size={25} />}
+              title="Provider Management"
+              description="Review provider registrations and verification status."
+              search={search}
+              setSearch={setSearch}
+              searchPlaceholder="Search providers by name or email..."
+              emptyTitle="Provider data not connected"
+              emptyDescription="Once the admin provider API is ready, registered providers and their verification requests will appear here."
+            />
+          )}
+
+          {activeTab === "customers" && (
+            <ManagementPanel
+              icon={<Users size={25} />}
+              title="Customer Management"
+              description="View and manage registered customer accounts."
+              search={search}
+              setSearch={setSearch}
+              searchPlaceholder="Search customers by name or email..."
+              emptyTitle="Customer data not connected"
+              emptyDescription="Customer accounts will appear here after connecting the admin users API."
+            />
+          )}
+
+          {activeTab === "services" && (
+            <ManagementPanel
+              icon={<Tags size={25} />}
+              title="Service Management"
+              description="Review services published by verified providers."
+              search={search}
+              setSearch={setSearch}
+              searchPlaceholder="Search services..."
+              emptyTitle="Service data not connected"
+              emptyDescription="Provider service listings will appear here once the service management API is implemented."
+            />
+          )}
+
+          {activeTab === "bookings" && (
+            <ManagementPanel
+              icon={<ClipboardList size={25} />}
+              title="Booking Management"
+              description="Monitor customer bookings and service requests."
+              search={search}
+              setSearch={setSearch}
+              searchPlaceholder="Search bookings..."
+              emptyTitle="Booking data not connected"
+              emptyDescription="Customer bookings will appear here after we implement the booking system and admin API."
+            />
+          )}
+
+          {activeTab === "categories" && (
+            <ManagementPanel
+              icon={<Tags size={25} />}
+              title="Service Categories"
+              description="Organize the types of services available on Sahulat."
+              search={search}
+              setSearch={setSearch}
+              searchPlaceholder="Search categories..."
+              emptyTitle="Category management not connected"
+              emptyDescription="We will build category creation, editing and deletion after the category backend API is ready."
+            />
+          )}
+        </div>
 
         <footer className="admin-footer">
-          <span>BookNest · Library Administration</span>
-          <span>Manage your library with care.</span>
+          <span>Sahulat · Administration Portal</span>
+          <span>Connecting people with trusted services.</span>
         </footer>
       </main>
     </div>
   );
 }
 
-function BookTable({ books }) {
+function StatCard({ icon, title, value, description, color }) {
   return (
-    <div className="admin-table-scroll">
-      <table className="admin-table">
-        <thead>
-          <tr>
-            <th>Book</th>
-            <th>Author</th>
-            <th>Category</th>
-            <th>Available</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {books.map((book) => {
-            const available = Number(book.availableQuantity) || 0;
-
-            return (
-              <tr key={book._id}>
-                <td>
-                  <div className="admin-book-cell">
-                    <div className="admin-book-thumbnail">
-                      {book.title?.charAt(0)?.toUpperCase() || "B"}
-                    </div>
-                    <strong>{book.title || "Untitled"}</strong>
-                  </div>
-                </td>
-                <td>{book.author || "—"}</td>
-                <td>{book.category || "General"}</td>
-                <td>{available}</td>
-                <td>
-                  <span
-                    className={`admin-pill ${
-                      available > 0 ? "available" : "unavailable"
-                    }`}
-                  >
-                    {available > 0 ? "Available" : "Out of stock"}
-                  </span>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-
-      {books.length === 0 && <EmptyTable message="No books found." />}
-    </div>
+    <article className="admin-stat-card">
+      <div className={`admin-stat-icon ${color}`}>{icon}</div>
+      <div className="admin-stat-details">
+        <span>{title}</span>
+        <h3>{value}</h3>
+        <small>{description}</small>
+      </div>
+    </article>
   );
 }
 
-function TransactionTable({ transactions }) {
+function QuickAction({ icon, title, description, onClick }) {
   return (
-    <div className="admin-table-scroll">
-      <table className="admin-table">
-        <thead>
-          <tr>
-            <th>Book</th>
-            <th>Member</th>
-            <th>Transaction ID</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {transactions.map((item) => {
-            const book =
-              item.book && typeof item.book === "object"
-                ? item.book
-                : null;
-
-            const member =
-              item.user && typeof item.user === "object"
-                ? item.user
-                : item.member && typeof item.member === "object"
-                ? item.member
-                : null;
-
-            return (
-              <tr key={item._id}>
-                <td>
-                  <strong>
-                    {book?.title || "Book details unavailable"}
-                  </strong>
-                </td>
-                <td>
-                  {member?.name ||
-                    member?.username ||
-                    member?.email ||
-                    "Member"}
-                </td>
-                <td className="admin-id">{item._id?.slice(-8)}</td>
-                <td>
-                  <span
-                    className={`admin-pill ${
-                      item.returned ? "available" : "pending"
-                    }`}
-                  >
-                    {item.returned ? "Returned" : "Issued"}
-                  </span>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-
-      {transactions.length === 0 && (
-        <EmptyTable message="No transactions found." />
-      )}
-    </div>
+    <button className="admin-quick-card" onClick={onClick}>
+      <div className="admin-quick-icon">{icon}</div>
+      <div>
+        <h3>{title}</h3>
+        <p>{description}</p>
+      </div>
+    </button>
   );
 }
 
-function EmptyTable({ message }) {
-  return <div className="admin-empty">{message}</div>;
+function ManagementPanel({
+  icon,
+  title,
+  description,
+  search,
+  setSearch,
+  searchPlaceholder,
+  emptyTitle,
+  emptyDescription,
+}) {
+  return (
+    <section className="admin-panel admin-full-panel">
+      <div className="admin-panel-heading">
+        <div>
+          <h2>{title}</h2>
+          <p>{description}</p>
+        </div>
+        <span className="admin-table-badge">API pending</span>
+      </div>
+
+      <div className="admin-search">
+        <Search size={18} />
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={searchPlaceholder}
+        />
+      </div>
+
+      <div className="admin-empty-state">
+        <div className="admin-empty-icon">{icon}</div>
+        <h3>{emptyTitle}</h3>
+        <p>{emptyDescription}</p>
+      </div>
+    </section>
+  );
 }

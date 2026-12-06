@@ -1,8 +1,8 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "BookNest | Library Management",
-  description: "Manage books, members, and library transactions with BookNest.",
+  title: "Sahulat services platform",
+  description: "services provision.",
   icons: {
     icon: [
       { url: "/logo.png", type: "image/png" },
